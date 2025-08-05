@@ -17,6 +17,7 @@ import {
 const UrlShortenerForm = () => {
   const [rows, setRows] = useState([{ longUrl: '', expiry: '', shortcode: '' }]);
   const [shortenedResults, setShortenedResults] = useState([]);
+  const [urlMap, setUrlMap] = useState({});
 
   const handleInputChange = (index, field, value) => {
     const updatedRows = [...rows];
@@ -37,45 +38,58 @@ const UrlShortenerForm = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const generateShortcode = () => {
+    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  };
+
+  const handleSubmit = (e) => {
     e.preventDefault();
 
     const validRows = rows.filter((row) => validateUrl(row.longUrl));
-
     if (validRows.length === 0) {
       alert('Please enter at least one valid URL');
       return;
     }
 
-    const results = [];
+    const newResults = [];
+    const newMap = { ...urlMap };
 
     for (const row of validRows) {
-      try {
-        const response = await fetch('https://jsonplaceholder.typicode.com/posts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(row),
-        });
+      const shortcode = row.shortcode || generateShortcode();
+      const shortUrl = `https://fake.ly/${shortcode}`;
 
-        const data = await response.json();
+      newMap[shortcode] = row.longUrl;
 
-        results.push({
-          original: row.longUrl,
-          short: `https://short.ly/${row.shortcode || 'auto123'}`,
-        });
-      } catch (error) {
-        console.error('Error shortening URL:', error);
-      }
+      newResults.push({
+        original: row.longUrl,
+        short: shortUrl,
+        shortcode,
+      });
     }
 
-    setShortenedResults(results);
+    setUrlMap(newMap);
+    setShortenedResults(newResults);
+  };
+
+  const handleRedirect = (code) => {
+    const target = urlMap[code];
+    if (target) {
+      window.open(target, '_blank');
+    } else {
+      alert('URL not found!');
+    }
   };
 
   return (
     <Container maxWidth="md" sx={{ mt: 5 }}>
       <Paper elevation={3} sx={{ p: 4 }}>
         <Typography variant="h4" align="center" gutterBottom>
-          URL Shortener
+          URL Shortener (Frontend Only)
         </Typography>
 
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: 2 }}>
@@ -134,12 +148,12 @@ const UrlShortenerForm = () => {
                   <ListItemText
                     primary={`Original: ${result.original}`}
                     secondary={
-                      <>
-                        Short:{" "}
-                        <a href={result.short} target="_blank" rel="noopener noreferrer">
-                          {result.short}
-                        </a>
-                      </>
+                      <span
+                        style={{ color: 'blue', cursor: 'pointer', textDecoration: 'underline' }}
+                        onClick={() => handleRedirect(result.shortcode)}
+                      >
+                        {result.short}
+                      </span>
                     }
                   />
                 </ListItem>
